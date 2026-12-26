@@ -294,6 +294,26 @@ describe('EventProcessor.createRequest', () => {
     expect(request.url).toBe('https://example.test/my/path?empty=&present=0')
   })
 
+  it.each<[string, string[], string]>([
+    ['accept', ['text/html', 'application/json'], 'text/html, application/json'],
+    ['x-forwarded-for', ['203.0.113.1', '203.0.113.10'], '203.0.113.1, 203.0.113.10'],
+    ['cookie', ['a=1', 'b=2'], 'a=1; b=2'],
+    ['Cookie', ['a=1', 'b=2'], 'a=1; b=2'],
+  ])('Should combine repeated %s headers for ALB events', (key, values, expected) => {
+    const event: LambdaEvent = {
+      httpMethod: 'GET',
+      path: '/',
+      body: null,
+      isBase64Encoded: false,
+      requestContext: { elb: { targetGroupArn: 'arn' } },
+      multiValueHeaders: { host: ['example.test'], [key]: values },
+    }
+
+    const request = getProcessor(event).createRequest(event)
+
+    expect(request.headers.get(key)).toBe(expected)
+  })
+
   it('Should return valid Request object from version 1.0 API Gateway event', () => {
     const event: LambdaEvent = {
       ...baseV1Event,
